@@ -51,3 +51,30 @@ green
 		t.Errorf("have: %s\nwant: %s", have, want)
 	}
 }
+
+func TestRunSelectedValues(t *testing.T) {
+	for _, tc := range []struct {
+		input string
+		want  string
+	}{
+		{"0xFFFF", "65535"},
+		{"5e-3", "0.005"},
+		{"false", "false"},
+		{"2026-10-12 22:00", "2026-10-12T22:00:00"},
+		{"[1, 2]", "[1, 2]"},
+		{"[{id = 1}, {id = 2}]", "[{id = 1}, {id = 2}]"},
+		{"{port = 8080}", "port = 8080"},
+	} {
+		t.Run(tc.input, func(t *testing.T) {
+			input := strings.NewReader("value = " + tc.input)
+			var output bytes.Buffer
+			_, err := run([]string{"-q", ".value"}, input, &output)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if have, want := output.String(), tc.want+"\n"; have != want {
+				t.Errorf("have: %q, want: %q", have, want)
+			}
+		})
+	}
+}

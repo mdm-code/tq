@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"time"
 
 	"github.com/pelletier/go-toml/v2"
 )
@@ -85,6 +86,17 @@ func (t GoTOML) Encode(v any) ([]byte, error) {
 	e.SetArraysMultiline(t.conf.Encoder.ArraysMultiline)
 	e.SetIndentSymbol(t.conf.Encoder.IndentSymbol)
 	e.SetIndentTables(t.conf.Encoder.IndentTables)
+	switch v.(type) {
+	case bool, int64, float64, time.Time, toml.LocalDate, toml.LocalTime, toml.LocalDateTime, []any:
+		// go-toml requires a table at the document root. Encode a single
+		// field so the encoder formats the selected value, including arrays
+		// of tables, without exposing the field name in the output.
+		e.SetTablesInline(true)
+		if err := e.Encode(map[string]any{"value": v}); err != nil {
+			return nil, err
+		}
+		return bytes.TrimPrefix(buf.Bytes(), []byte("value = ")), nil
+	}
 	err := e.Encode(v)
 	if err != nil {
 		return nil, err
